@@ -1,0 +1,62 @@
+name: Build NewGame
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Распаковать игру
+        run: |
+          mkdir -p site
+          unzip -oq game.zip -d site
+          mkdir -p site/assets/textures
+          for z in textures*.zip; do [ -f "$z" ] && unzip -oq "$z" -d site/assets/textures; done || true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+
+  apk:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Распаковать игру
+        run: |
+          mkdir -p www
+          unzip -oq game.zip -d www
+          mkdir -p www/assets/textures
+          for z in textures*.zip; do [ -f "$z" ] && unzip -oq "$z" -d www/assets/textures; done || true
+      - name: Создать Android-проект
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          echo '{"appId":"com.example.newgame","appName":"NewGame","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+      - name: Собрать APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: newgame-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
