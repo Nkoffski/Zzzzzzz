@@ -53,15 +53,18 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Распаковать игру
+      - name: Распаковать игру и встроить Three.js для оффлайн-работы
         run: |
-          mkdir -p www
+          mkdir -p www/lib
           unzip -oq game.zip -d www
           mkdir -p www/assets/textures
           for z in textures*.zip; do [ -f "$z" ] && unzip -oq "$z" -d www/assets/textures; done || true
+          npm init -y
+          npm install three@0.170.0
+          cp node_modules/three/build/three.module.min.js www/lib/three.module.min.js
+          sed -i 's|https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js|./lib/three.module.min.js|g' www/index.html
       - name: Создать Android-проект
         run: |
-          npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           echo '{"appId":"com.example.newgame","appName":"NewGame","webDir":"www"}' > capacitor.config.json
           npx cap add android
