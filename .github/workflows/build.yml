@@ -26,8 +26,6 @@ jobs:
           unzip -oq game.zip -d site
           mkdir -p site/assets/textures
           for z in textures*.zip; do [ -f "$z" ] && unzip -oq "$z" -d site/assets/textures; done || true
-          if [ -f layout.json ]; then cp -f layout.json site/assets/layout.json; fi
-          touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -55,13 +53,44 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Кэш Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-cap6-${{ runner.os }}-v1
+          restore-keys: |
+            gradle-cap6-${{ runner.os }}-
+      - name: Зеркало Maven Central (обход 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/mirror.gradle
+          allprojects {
+            buildscript {
+              repositories {
+                all { ArtifactRepository repo ->
+                  if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                    repo.url = "https://maven-central.storage-download.googleapis.com/maven2/"
+                  }
+                }
+              }
+            }
+            repositories {
+              all { ArtifactRepository repo ->
+                if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                  repo.url = "https://maven-central.storage-download.googleapis.com/maven2/"
+                }
+              }
+            }
+          }
+          EOF
       - name: Распаковать игру и встроить Three.js для оффлайн-работы
         run: |
           mkdir -p www/lib
           unzip -oq game.zip -d www
           mkdir -p www/assets/textures
           for z in textures*.zip; do [ -f "$z" ] && unzip -oq "$z" -d www/assets/textures; done || true
-          if [ -f layout.json ]; then cp -f layout.json www/assets/layout.json; fi
           npm init -y
           npm install three@0.170.0
           cp node_modules/three/build/three.module.min.js www/lib/three.module.min.js
