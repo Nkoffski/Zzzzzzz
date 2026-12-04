@@ -26,6 +26,8 @@ jobs:
           unzip -oq game.zip -d site
           mkdir -p site/assets/textures
           for z in textures*.zip; do [ -f "$z" ] && unzip -oq "$z" -d site/assets/textures; done || true
+          if [ -f layout.json ]; then cp -f layout.json site/assets/layout.json; fi
+          touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -59,6 +61,7 @@ jobs:
           unzip -oq game.zip -d www
           mkdir -p www/assets/textures
           for z in textures*.zip; do [ -f "$z" ] && unzip -oq "$z" -d www/assets/textures; done || true
+          if [ -f layout.json ]; then cp -f layout.json www/assets/layout.json; fi
           npm init -y
           npm install three@0.170.0
           cp node_modules/three/build/three.module.min.js www/lib/three.module.min.js
